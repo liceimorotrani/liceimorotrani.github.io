@@ -192,6 +192,10 @@ canvas#coriandoli{position:fixed;inset:0;width:100vw;height:100vh;pointer-events
       <label><input type="checkbox" id="oVoceNap"> La voce legge la smorfia in napoletano</label>
       <label><input type="checkbox" id="oVoceIta"> La voce legge la smorfia in italiano</label>
     </div>
+    <div class="opz" style="margin-top:10px;align-items:center">
+      <label>Prova la voce: numero <input class="campo" id="provaN" type="number" min="1" max="90" value="4" style="width:80px"></label>
+      <div class="bott" style="margin-top:0"><button id="provaVoce">🔊 Ascolta</button></div>
+    </div>
     <h3>Cartelle</h3>
     <p class="n" id="infoArchivio"></p>
     <div class="opz"><label style="flex:1">Codice amministratore <input class="campo" id="oPin" type="password" style="max-width:260px"></label></div>
@@ -217,7 +221,7 @@ canvas#coriandoli{position:fixed;inset:0;width:100vw;height:100vh;pointer-events
   <button id="avvioVai">Inizia</button>
 </div>
 
-<script src="common.js?v=2611281130"></script>
+<script src="common.js?v=2611281915"></script>
 <script>
 const $ = s => document.querySelector(s);
 const TIPI = { '2': 'Ambo', '3': 'Terno', '4': 'Quaterna', '5': 'Cinquina', 'T': 'Tombola', 'T2': 'Seconda tombola' };
@@ -242,12 +246,20 @@ let premi = LS.get('tombola_premi', null) || JSON.parse(JSON.stringify(PREMI_STA
 if (premi.some(p => p.quanti === undefined)) { premi.forEach(p => { if (p.quanti === undefined) p.quanti = QUANTI_STANDARD[p.tipo] || 1; if (p.nome === 'Tombolicchio') p.nome = 'Tombolino'; }); LS.set('tombola_premi', premi); }
 let opz = Object.assign({ voce: true, suoni: true, smorfia: true }, LS.get('tombola_opzioni', {}));
 if (opz.voceNap === undefined) { opz.voceNap = opz.voceSmorfia !== false; opz.voceIta = opz.voceSmorfia !== false; } // dalla vecchia opzione unica
-// testo letto dalla voce: numero, poi smorfia in napoletano e/o in italiano (se uguali la legge una volta)
-function testoVoce(n) {
-  const [nap, ita] = SMORFIA[n], parti = [numeroInLettere(n)];
-  if (opz.voceNap) parti.push(nap);
-  if (opz.voceIta && !(opz.voceNap && ita.toLowerCase() === nap.toLowerCase())) parti.push(ita);
-  return parti.join('. ');
+// voce: numero, poi smorfia in napoletano (registrazione o scrittura fonetica) e/o in italiano
+async function leggiNumero(n) {
+  if (!opz.voce) return;
+  const [nap, ita] = SMORFIA[n];
+  await parla(numeroInLettere(n));
+  if (opz.voceNap) { if (!(SMORFIA_AUDIO && await suonaRegistrazione(n))) await parla(SMORFIA_VOCE[n] || nap); }
+  if (opz.voceIta && !(opz.voceNap && ita.toLowerCase() === nap.toLowerCase())) await parla(ita);
+}
+function suonaRegistrazione(n) {
+  return new Promise(ok => {
+    const a = new Audio('smorfia/audio/' + n + '.mp3');
+    a.onended = () => ok(true); a.onerror = () => ok(false);
+    a.play().catch(() => ok(false));
+  });
 }
 let pin = LS.get('tombola_admin_tab', '');
 let cartelle = LS.get('tombola_cache_cartelle', []); // {codice,nome,cognome,classe,indirizzo,griglia}
@@ -378,8 +390,12 @@ let voceIt = null;
 function scegliVoce() { const v = speechSynthesis.getVoices(); voceIt = v.find(x => /it[-_]IT/i.test(x.lang) && /Google|Natural|Online/i.test(x.name)) || v.find(x => /^it/i.test(x.lang)) || null; }
 if ('speechSynthesis' in window) { scegliVoce(); speechSynthesis.onvoiceschanged = scegliVoce; }
 function parla(t) {
-  if (!opz.voce || !('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; if (voceIt) u.voice = voceIt; u.rate = .95; speechSynthesis.speak(u);
+  return new Promise(ok => {
+    if (!opz.voce || !('speechSynthesis' in window)) return ok();
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; if (voceIt) u.voice = voceIt; u.rate = .95;
+    u.onend = u.onerror = () => ok(); speechSynthesis.speak(u);
+    setTimeout(ok, 8000); // sicurezza se il browser non avvisa la fine
+  });
 }
 
 /* ---------- estrazione ---------- */
@@ -402,7 +418,7 @@ function estrai() {
     suonoUscita();
     if (opz.smorfia) { $('#gEmoji').innerHTML = smorfiaHtml(n); $('#gDial').textContent = SMORFIA[n][0]; $('#gIta').textContent = SMORFIA[n][1] !== SMORFIA[n][0] ? SMORFIA[n][1] : ''; sm.classList.add('on'); }
     stato.estratti.push(n); salvaStato();
-    setTimeout(() => parla(testoVoce(n)), 350);
+    setTimeout(() => leggiNumero(n), 350);
     const dopo = calcolaVincite();
     codaVincite = nuoveVincite(prima, dopo);
     occupato = false;
@@ -547,6 +563,11 @@ $('#azzeraCartelle').onclick = async () => {
     aggiornaVista(); $('#infoArchivio').textContent = 'Cartelle caricate dal foglio Google: 0.';
     $('#msgImp').textContent = msg; toast('🗑️ Cartelle azzerate');
   } catch (e) { $('#msgImp').textContent = 'Connessione assente. Riprova.'; }
+};
+$('#provaVoce').onclick = () => {
+  const n = Math.min(90, Math.max(1, parseInt($('#provaN').value, 10) || 1));
+  const prima = { ...opz }; opz.voce = true; opz.voceNap = $('#oVoceNap').checked; opz.voceIta = $('#oVoceIta').checked;
+  speechSynthesis.cancel(); leggiNumero(n).then(() => { opz.voce = prima.voce; opz.voceNap = prima.voceNap; opz.voceIta = prima.voceIta; });
 };
 $('#nuova').onclick = async () => { if (await chiedi('Iniziare una NUOVA PARTITA?\nTutti i numeri estratti verranno azzerati.', { si: 'Sì, nuova partita', pericolo: true })) { stato = { estratti: [], annullati: [] }; salvaStato(); aggiornaVista(); $('#modale').classList.remove('on'); toast('Nuova partita!'); } };
 $('#chiudi').onclick = () => { leggiRighe(); salvaPremi(); opz.smorfia = $('#oSmorfia').checked; opz.voceNap = $('#oVoceNap').checked; opz.voceIta = $('#oVoceIta').checked; salvaOpz(); $('#modale').classList.remove('on'); aggiornaVista(); };
