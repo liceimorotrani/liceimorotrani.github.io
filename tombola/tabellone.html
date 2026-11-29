@@ -257,7 +257,7 @@ async function leggiNumero(n) {
   if (opz.voceIta && !(opz.voceNap && ita.toLowerCase() === nap.toLowerCase())) await parla(ita);
 }
 const registrazioni = {};
-function registrazione(n) { return registrazioni[n] || (registrazioni[n] = Object.assign(new Audio('smorfia/audio/' + n + '.mp3'), { preload: 'auto' })); }
+function registrazione(n) { return registrazioni[n] || (registrazioni[n] = Object.assign(new Audio('smorfia/audio/' + n + '.mp3?v=2'), { preload: 'auto' })); }
 // scarico in anticipo tutte le registrazioni (circa 3 MB) così partono subito
 if (SMORFIA_AUDIO) setTimeout(() => { for (let n = 1; n <= 90; n++) registrazione(n); }, 3000);
 function suonaRegistrazione(n) {
