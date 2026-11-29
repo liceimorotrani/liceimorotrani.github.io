@@ -189,7 +189,7 @@ canvas#coriandoli{position:fixed;inset:0;width:100vw;height:100vh;pointer-events
     <h3>Opzioni</h3>
     <div class="opz">
       <label><input type="checkbox" id="oSmorfia"> Mostra la smorfia</label>
-      <label><input type="checkbox" id="oVoceNap"> La voce legge la smorfia in napoletano</label>
+      <label><input type="checkbox" id="oVoceNap"> Napoletano: la tua registrazione (numero + smorfia)</label>
       <label><input type="checkbox" id="oVoceIta"> La voce legge la smorfia in italiano</label>
     </div>
     <div class="opz" style="margin-top:10px;align-items:center">
@@ -221,7 +221,7 @@ canvas#coriandoli{position:fixed;inset:0;width:100vw;height:100vh;pointer-events
   <button id="avvioVai">Inizia</button>
 </div>
 
-<script src="common.js?v=2611281915"></script>
+<script src="common.js?v=2611291930"></script>
 <script>
 const $ = s => document.querySelector(s);
 const TIPI = { '2': 'Ambo', '3': 'Terno', '4': 'Quaterna', '5': 'Cinquina', 'T': 'Tombola', 'T2': 'Seconda tombola' };
@@ -247,17 +247,25 @@ if (premi.some(p => p.quanti === undefined)) { premi.forEach(p => { if (p.quanti
 let opz = Object.assign({ voce: true, suoni: true, smorfia: true }, LS.get('tombola_opzioni', {}));
 if (opz.voceNap === undefined) { opz.voceNap = opz.voceSmorfia !== false; opz.voceIta = opz.voceSmorfia !== false; } // dalla vecchia opzione unica
 // voce: numero, poi smorfia in napoletano (registrazione o scrittura fonetica) e/o in italiano
+// Con il napoletano attivo parte la registrazione (numero + smorfia detti in napoletano);
+// se manca, la voce del computer dice il numero e la smorfia in scrittura fonetica.
 async function leggiNumero(n) {
   if (!opz.voce) return;
   const [nap, ita] = SMORFIA[n];
-  await parla(numeroInLettere(n));
-  if (opz.voceNap) { if (!(SMORFIA_AUDIO && await suonaRegistrazione(n))) await parla(SMORFIA_VOCE[n] || nap); }
+  if (opz.voceNap) {
+    if (!(SMORFIA_AUDIO && await suonaRegistrazione(n))) { await parla(numeroInLettere(n)); await parla(SMORFIA_VOCE[n] || nap); }
+  } else await parla(numeroInLettere(n));
   if (opz.voceIta && !(opz.voceNap && ita.toLowerCase() === nap.toLowerCase())) await parla(ita);
 }
+const registrazioni = {};
+function registrazione(n) { return registrazioni[n] || (registrazioni[n] = Object.assign(new Audio('smorfia/audio/' + n + '.mp3'), { preload: 'auto' })); }
+// scarico in anticipo tutte le registrazioni (circa 3 MB) così partono subito
+if (SMORFIA_AUDIO) setTimeout(() => { for (let n = 1; n <= 90; n++) registrazione(n); }, 3000);
 function suonaRegistrazione(n) {
   return new Promise(ok => {
-    const a = new Audio('smorfia/audio/' + n + '.mp3');
+    const a = registrazione(n);
     a.onended = () => ok(true); a.onerror = () => ok(false);
+    try { a.currentTime = 0; } catch (e) {}
     a.play().catch(() => ok(false));
   });
 }

@@ -314,9 +314,9 @@ const SMORFIA_VOCE = [null,
 ];
 
 /* Registrazioni vere della smorfia in napoletano (facoltative):
-   metti nella cartella tombola/smorfia/audio/ i file 1.mp3 … 90.mp3 e imposta true.
+   nella cartella tombola/smorfia/audio/ i file 1.mp3 … 90.mp3 (numero + smorfia, voce di Mario Conversano, 29/11/2026).
    Se un file manca, la voce del computer legge la scrittura fonetica. */
-const SMORFIA_AUDIO = false;
+const SMORFIA_AUDIO = true;
 
 /* Immagini personalizzate della smorfia (facoltative):
    metti nella cartella tombola/smorfia/ i file 1.jpg … 90.jpg e imposta true. */
