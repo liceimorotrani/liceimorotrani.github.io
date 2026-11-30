@@ -1840,7 +1840,10 @@ function universitaHtml(){
         italia:[ ['Università di Bologna — DAMS','https://corsi.unibo.it/laurea/DAMS'],
           ['Università Roma Tre — DAMS','https://filosofiacomunicazionespettacolo.uniroma3.it/'],
           ['Università di Firenze — DAMS','https://www.dams.unifi.it/'],
-          ['Centro Sperimentale di Cinematografia','https://www.fondazionecsc.it/'] ] }
+          ['Centro Sperimentale di Cinematografia','https://www.fondazionecsc.it/'] ],
+        extra:{ t:'Materiali DAMS · Università di Firenze', items:[
+          ['Presentazione del Corso di Studi DAMS di Firenze (PDF)','unifi-dams-presentazione-2026.pdf?v=20261130'],
+          ['DAMS in concreto — portale con progetti, laboratori e area Media','https://dams.inconcreto.it/'] ] } }
     ];
     return `<div class="uni-wrap">
       <p class="uni-intro">Corsi di laurea triennali e a ciclo unico per approfondire gli ambiti di studio più vicini ai tuoi interessi. Qui trovi i collegamenti all'offerta formativa delle università pugliesi e di alcuni dei principali atenei italiani, organizzati per area vicina ai nostri indirizzi di studio.</p>
@@ -1848,6 +1851,7 @@ function universitaHtml(){
         <h4>${g.t}</h4>
         ${g.puglia?`<div class="uni-sub">In Puglia</div><div class="uni-links">${g.puglia.map(([t,u])=>L(t,u)).join('')}</div>`:''}
         ${g.italia?`<div class="uni-sub">In Italia</div><div class="uni-links">${g.italia.map(([t,u])=>L(t,u)).join('')}</div>`:''}
+        ${g.extra?`<div class="uni-sub">${g.extra.t}</div><div class="uni-links">${g.extra.items.map(([t,u])=>L(t,u)).join('')}</div>`:''}
         ${g.video?`<div class="uni-sub">${g.video.t}</div><div class="uni-links">${g.video.items.map(([t,u])=>L('&#9654; '+t,u)).join('')}</div>`:''}
       </div>`).join('')}</div>
       <p class="uni-note">I collegamenti aprono i siti ufficiali degli atenei in una nuova scheda. Accademie e Centro Sperimentale di Cinematografia sono istituti di alta formazione artistica, non università.</p>
