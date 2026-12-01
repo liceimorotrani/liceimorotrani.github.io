@@ -63,7 +63,7 @@ footer{text-align:center;color:#7a8aa8;font-size:12px;padding:16px 0 30px}
 <script>
 const $ = s => document.querySelector(s);
 const p = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
-const codici = (p.get('c') || '').split('.').filter(codiceValido).slice(0, 6);
+const codici = (p.get('c') || '').split('.').filter(codiceValido).slice(0, 10);
 const nome = p.get('n') || '', classe = p.get('k') || '';
 const indKey = Object.keys(INDIRIZZI).find(k => classe.endsWith(INDIRIZZI[k].nome));
 const colore = indKey ? INDIRIZZI[indKey].colore : '#109FAC';

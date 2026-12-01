@@ -87,7 +87,7 @@ function crea_(d) {
   const classe = pulisci_(d.classe, 10), indirizzo = pulisci_(d.indirizzo, 10);
   const codici = (d.codici || []).map(String);
   if (!nome || !cognome || !classe || !indirizzo) return { ok: false, errore: 'Dati mancanti' };
-  if (codici.length < 1 || codici.length > 6 || !codici.every(c => /^[2-9A-HJKMNP-Z]{6}$/.test(c))) return { ok: false, errore: 'Codici non validi' };
+  if (codici.length < 1 || codici.length > 10 || !codici.every(c => /^[2-9A-HJKMNP-Z]{6}$/.test(c))) return { ok: false, errore: 'Codici non validi' };
 
   const esistenti = righe_();
   const chiave = x => [x.nome, x.cognome, x.classe, x.indirizzo].join('|').toLowerCase();
