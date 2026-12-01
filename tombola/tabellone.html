@@ -332,7 +332,9 @@ function calcolaVincite() {
   const fuori = (pi, i) => escl.has(pi + '|' + chi[i]);
   const tombole = premi.map((p, pi) => p.tipo === 'T' ? pi : -1).filter(x => x >= 0);
   let tombolaFinita = null; // estrazione in cui sono finite le tombole
+  const premiVinti = new Map(); // persona -> premi vinti con le estrazioni precedenti (per lo spareggio)
   e.forEach((n, k) => {
+    const vintiOra = [];
     const toccate = new Map(); // cartella -> righe che hanno preso un numero ora
     for (const [i, ri] of (pos.get(n) || [])) { conta[i][ri]++; if (!toccate.has(i)) toccate.set(i, []); toccate.get(i).push(ri); }
     premi.forEach((p, pi) => {
@@ -356,11 +358,17 @@ function calcolaVincite() {
       cand.length = 0; cand.push(...unici);
       let vincono = cand;
       if (cand.length > posti) {
-        vincono = cand.map(x => ({ x, h: hashSorteggio(cartelle[x.i].codice + '|' + pi + '|' + k) })).sort((a, b) => a.h - b.h).slice(0, posti).map(y => y.x);
-        r.sorteggi.push({ k, candidati: cand.length, posti });
+        // spareggio: vince chi fino a quel momento ha vinto meno premi (o nessuno); a parità, sorteggio
+        const ordinati = cand.map(x => ({ x, v: premiVinti.get(chi[x.i]) || 0, h: hashSorteggio(cartelle[x.i].codice + '|' + pi + '|' + k) }))
+          .sort((a, b) => a.v - b.v || a.h - b.h);
+        vincono = ordinati.slice(0, posti).map(y => y.x);
+        const limite = ordinati[posti - 1].v;
+        const conSorteggio = ordinati.filter(y => y.v === limite).length > ordinati.slice(0, posti).filter(y => y.v === limite).length;
+        r.sorteggi.push({ k, candidati: cand.length, posti, conSorteggio });
       }
-      vincono.forEach(x => { r.vinti.push(x); giaVinto[pi].add(chi[x.i]); });
+      vincono.forEach(x => { r.vinti.push(x); giaVinto[pi].add(chi[x.i]); vintiOra.push(chi[x.i]); });
     });
+    vintiOra.forEach(c => premiVinti.set(c, (premiVinti.get(c) || 0) + 1));
     if (tombolaFinita === null && tombole.length && tombole.every(pi => ris[pi].vinti.length >= quanti(premi[pi]))) tombolaFinita = k;
   });
   return ris;
@@ -470,7 +478,7 @@ function mostraVincita(v, annuncia) {
   const voce = x => { const c = cartelle[x.i]; return `<div><div class="chi">${esc(nomeCorto(c))}<small>${esc(classeInd(c))} · cartella n. ${esc(c.codice)}</small></div>${tanti <= 2 ? miniCartella(c, x.riga) : ''}<div><button class="assente" data-c="${esc(c.codice)}">✗ Non presente: annulla la vincita</button></div></div>`; };
   const tot = assegnati[pi] ? assegnati[pi].vinti.length : 0, q = quanti(p);
   const resto = q > 1 ? `<div class="resto">${nomeP}: ${tot} su ${q} assegnati · ${Math.max(q - tot, 0) ? `ne restano ${q - tot}` : 'finiti'}</div>` : '';
-  const sott = (tanti > 1 ? `Vincono in ${tanti}` : 'Ha vinto') + (v.sorteggio ? ` · sorteggiati tra ${v.sorteggio.candidati} cartelle (premi rimasti: ${v.sorteggio.posti})` : '');
+  const sott = (tanti > 1 ? `Vincono in ${tanti}` : 'Ha vinto') + (v.sorteggio ? ` · spareggio tra ${v.sorteggio.candidati} vincitori (premi rimasti: ${v.sorteggio.posti}): vince chi aveva meno premi${v.sorteggio.conSorteggio ? ', a parità sorteggio' : ''}` : '');
   $('#vinciBox').innerHTML = `<div class="titolo">${esc(nomeP.toUpperCase())}!</div><div class="sotto">${esc(sott)}</div><div class="lista${tanti > 4 ? ' molti' : ''}">${a.vincitori.map(voce).join('')}</div>${p.premio ? `<div class="prem">🎁 ${esc(p.premio)}</div>` : ''}${resto}<div class="continua">Clicca per continuare</div>`;
   $('#vinci').classList.add('on');
   if (!annuncia) return;
