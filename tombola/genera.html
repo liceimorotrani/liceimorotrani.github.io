@@ -167,7 +167,7 @@ footer{text-align:center;color:#7a8aa8;font-size:12px;padding:10px 0 30px}
 </main>
 
 <script src="lib/qrcode.js"></script>
-<script src="common.js?v=2611281100"></script>
+<script src="common.js?v=2612011330"></script>
 <script>
 const $ = s => document.querySelector(s);
 const scelta = { tipo: 'alunno', classe: '', sezione: '', indirizzo: '', quante: '2' };
@@ -241,7 +241,13 @@ async function genera(forza) {
   if (usaElenco && $('#alunno').value === '') return err.textContent = 'Scegli l\'alunno dall\'elenco.';
   const scelto = usaElenco ? righeVisibili[+$('#alunno').value] : null;
   const dati = { pin: $('#pin').value.trim(), nome: scelto ? scelto[4] : maiuscolo($('#nome').value), cognome: scelto ? scelto[3] : maiuscolo($('#cognome').value), classe: scelta.tipo === 'docente' ? 'Docente' : (scelta.classe && scelta.sezione ? scelta.classe + ' ' + scelta.sezione : ''), indirizzo: scelta.indirizzo, quante: +scelta.quante, forza };
-  if (forza && ultimo) Object.assign(dati, ultimo);
+  if (forza && ultimo) {
+    Object.assign(dati, ultimo);
+    // con "Genera comunque": non oltre il tetto di cartelle a persona
+    const resto = MAX_CARTELLE - (ultimo.totale || 0);
+    if (resto <= 0) return err.textContent = `Ha già ${ultimo.totale} cartelle: ha raggiunto il limite di ${MAX_CARTELLE} a persona.`;
+    dati.quante = Math.min(+scelta.quante || 1, resto);
+  }
   if (!Archivio.modalitaProva && !dati.pin) return err.textContent = 'Inserisci il codice operatore.';
   if (scelta.tipo !== 'docente' && !scelta.classe) return err.textContent = 'Scegli la classe.';
   if (scelta.tipo !== 'docente' && !scelta.sezione) return err.textContent = 'Scegli la sezione.';
@@ -252,14 +258,15 @@ async function genera(forza) {
     const r = await Archivio.registra(dati);
     if (!r.ok) { err.textContent = r.errore || 'Errore. Riprova.'; if (forza) mostraForm(); return; }
     try { localStorage.setItem('tombola_pin', dati.pin); } catch (e) {}
-    ultimo = { nome: dati.nome, cognome: dati.cognome, classe: dati.classe, indirizzo: dati.indirizzo, quante: dati.quante };
-    mostraQR(dati, r.codici, r.esistente);
+    const totale = r.esistente ? (r.totale ?? r.codici.length) : ((forza && ultimo ? ultimo.totale || 0 : 0) + r.codici.length);
+    ultimo = { nome: dati.nome, cognome: dati.cognome, classe: dati.classe, indirizzo: dati.indirizzo, quante: dati.quante, totale };
+    mostraQR(dati, r.codici, r.esistente, totale);
   } catch (e) {
     err.textContent = 'Connessione assente o script non raggiungibile. Riprova.'; if (forza) mostraForm();
   } finally { b.disabled = false; b.textContent = 'Genera le cartelle'; $('#forza').disabled = false; }
 }
 
-function mostraQR(d, codici, esistente) {
+function mostraQR(d, codici, esistente, totale) {
   const url = linkAlunno(codici, d.nome, d.cognome, d.classe, d.indirizzo);
   const q = qrcode(0, 'M'); q.addData(url); q.make();
   $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
@@ -268,8 +275,10 @@ function mostraQR(d, codici, esistente) {
   $('#apri').href = url;
   const g = $('#giaPresente');
   g.classList.toggle('hidden', !esistente);
-  $('#forza').classList.toggle('hidden', !esistente);
-  if (esistente) g.innerHTML = '<b>Questo alunno ha già le sue cartelle.</b> Ecco di nuovo il suo QR. Se ne vuole altre, tocca “Genera comunque nuove cartelle”.';
+  const resto = MAX_CARTELLE - (totale || codici.length);
+  $('#forza').classList.toggle('hidden', !esistente || resto <= 0);
+  if (esistente) g.innerHTML = `<b>Questo partecipante ha già ${totale || codici.length} cartelle</b> (massimo ${MAX_CARTELLE} a persona). Ecco di nuovo il suo QR. ` +
+    (resto > 0 ? `Se ne vuole altre, tocca “Genera comunque nuove cartelle”: ne riceverà ${Math.min(+scelta.quante || 1, resto)} (può averne ancora al massimo ${resto}).` : 'Non può averne altre: ha raggiunto il limite.');
   $('#vistaForm').classList.add('hidden'); $('#vistaQR').classList.remove('hidden');
   window.scrollTo(0, 0);
 }

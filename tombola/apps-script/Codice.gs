@@ -13,6 +13,9 @@ const PIN = 'CAMBIAMI';
 const PIN_ADMIN = 'CAMBIAMI-ADMIN';
 // ⬆⬆⬆
 
+// Numero massimo di cartelle per persona (alunno o docente), anche se generate in più volte
+const MAX_CARTELLE = 10;
+
 // Azioni permesse con il codice operatore; tutte le altre richiedono il codice amministratore
 const AZIONI_OPERATORE = ['alunni', 'crea'];
 function autorizzato_(pin, azione) {
@@ -93,7 +96,16 @@ function crea_(d) {
   const chiave = x => [x.nome, x.cognome, x.classe, x.indirizzo].join('|').toLowerCase();
   const io = chiave({ nome, cognome, classe, indirizzo });
   const suoi = esistenti.filter(x => chiave(x) === io);
-  if (suoi.length && !d.forza) return { ok: true, esistente: true, codici: suoi.map(x => x.codice) };
+  // tetto di cartelle per persona (stesso nome, cognome e classe), contando tutte le sessioni
+  const persona = x => [x.nome, x.cognome, x.classe].map(t => String(t).trim().toLowerCase().replace(/\s+/g, ' ')).join('|');
+  const totale = esistenti.filter(x => persona(x) === persona({ nome, cognome, classe })).length;
+  if (suoi.length && !d.forza) return { ok: true, esistente: true, codici: suoi.map(x => x.codice), totale: totale, massimo: MAX_CARTELLE };
+  if (totale + codici.length > MAX_CARTELLE) {
+    const resto = Math.max(MAX_CARTELLE - totale, 0);
+    return { ok: false, limite: true, totale: totale, massimo: MAX_CARTELLE,
+      errore: resto ? 'Ha già ' + totale + ' cartelle: ne può avere ancora al massimo ' + resto + ' (limite ' + MAX_CARTELLE + ' a persona).'
+                    : 'Ha già ' + totale + ' cartelle: ha raggiunto il limite di ' + MAX_CARTELLE + ' a persona.' };
+  }
 
   const usati = new Set(esistenti.map(x => x.codice));
   if (codici.some(c => usati.has(c)) || new Set(codici).size !== codici.length) return { ok: false, conflitto: true };

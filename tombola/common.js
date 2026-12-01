@@ -70,6 +70,9 @@ function linkAlunno(codici, nome, cognome, classe, indirizzo) {
 }
 
 /* ====== Archivio cartelle (script Google oppure browser) ====== */
+// Numero massimo di cartelle per persona (deve coincidere con MAX_CARTELLE nello script Google)
+const MAX_CARTELLE = 10;
+
 const Archivio = {
   modalitaProva: !TOMBOLA_SCRIPT_URL,
   _locale() { try { return JSON.parse(localStorage.getItem('tombola_archivio_prova') || '[]'); } catch (e) { return []; } },
@@ -81,7 +84,10 @@ const Archivio = {
       const chiave = (x) => [x.nome, x.cognome, x.classe, x.indirizzo].join('|').toLowerCase();
       const io = { nome, cognome, classe, indirizzo };
       const gia = a.filter(x => chiave(x) === chiave(io));
-      if (gia.length && !forza) return { ok: true, esistente: true, codici: gia.map(x => x.codice) };
+      const persona = (x) => [x.nome, x.cognome, x.classe].map(t => String(t).trim().toLowerCase().replace(/\s+/g, ' ')).join('|');
+      const totale = a.filter(x => persona(x) === persona(io)).length;
+      if (gia.length && !forza) return { ok: true, esistente: true, codici: gia.map(x => x.codice), totale, massimo: MAX_CARTELLE };
+      if (totale + quante > MAX_CARTELLE) { const resto = Math.max(MAX_CARTELLE - totale, 0); return { ok: false, limite: true, totale, massimo: MAX_CARTELLE, errore: resto ? `Ha già ${totale} cartelle: ne può avere ancora al massimo ${resto} (limite ${MAX_CARTELLE} a persona).` : `Ha già ${totale} cartelle: ha raggiunto il limite di ${MAX_CARTELLE} a persona.` }; }
       const usati = new Set(a.map(x => x.codice)); const codici = [];
       while (codici.length < quante) { const c = nuovoCodice(); if (!usati.has(c)) { usati.add(c); codici.push(c); } }
       const ts = new Date().toISOString();
