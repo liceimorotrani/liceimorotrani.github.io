@@ -192,7 +192,7 @@ canvas#coriandoli{position:fixed;inset:0;width:100vw;height:100vh;pointer-events
 </div>
 <!-- vincita -->
 <div class="velo vinci" id="vinci"><div class="box" id="vinciBox"></div></div>
-<div class="suspense" id="suspense"><div class="p" id="suspP"></div><div class="q">E il vincitore è…</div></div>
+<div class="suspense" id="suspense"><div class="p" id="suspP"></div><div class="q">The winner is…</div></div>
 <canvas id="coriandoli"></canvas>
 
 <!-- impostazioni -->
@@ -500,6 +500,14 @@ function scoppio(vol = .25) {
 let voceIt = null;
 function scegliVoce() { const v = speechSynthesis.getVoices(); voceIt = v.find(x => /it[-_]IT/i.test(x.lang) && /Google|Natural|Online/i.test(x.name)) || v.find(x => /^it/i.test(x.lang)) || null; }
 if ('speechSynthesis' in window) { scegliVoce(); speechSynthesis.onvoiceschanged = scegliVoce; }
+function parlaInglese(t) {
+  return new Promise(ok => {
+    if (!opz.voce || !('speechSynthesis' in window)) return ok();
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .85; u.pitch = .9;
+    const v = speechSynthesis.getVoices().find(x => /^en[-_](US|GB)/i.test(x.lang)); if (v) u.voice = v;
+    u.onend = u.onerror = () => ok(); speechSynthesis.speak(u); setTimeout(ok, 5000);
+  });
+}
 function parla(t) {
   return new Promise(ok => {
     if (!opz.voce || !('speechSynthesis' in window)) return ok();
@@ -560,7 +568,7 @@ function mostraVincita(v, annuncia) {
   const resto = q > 1 ? `<div class="resto">${nomeP}: ${tot} su ${q} assegnati · ${Math.max(q - tot, 0) ? `ne restano ${q - tot}` : 'finiti'}</div>` : '';
   const sott = (tanti > 1 ? `Vincono in ${tanti}` : 'Ha vinto') + (v.sorteggio ? ` · spareggio tra ${v.sorteggio.candidati} vincitori (premi rimasti: ${v.sorteggio.posti}): vince chi aveva meno premi${v.sorteggio.conSorteggio ? ', a parità sorteggio' : ''}` : '');
   const grande = p.tipo === 'T' || p.tipo === 'T2';
-  $('#vinciBox').innerHTML = `${grande ? '<div class="incoronato">🏆 E IL VINCITORE È 🏆</div>' : ''}<div class="titolo">${esc(nomeP.toUpperCase())}!</div><div class="sotto">${esc(sott)}</div><div class="lista${tanti > 4 ? ' molti' : ''}">${a.vincitori.map(voce).join('')}</div>${p.premio ? `<div class="prem">🎁 ${esc(p.premio)}</div>` : ''}${resto}<div class="continua">Clicca per continuare</div>`;
+  $('#vinciBox').innerHTML = `${grande ? '<div class="incoronato">🏆 THE WINNER IS 🏆</div>' : ''}<div class="titolo">${esc(nomeP.toUpperCase())}!</div><div class="sotto">${esc(sott)}</div><div class="lista${tanti > 4 ? ' molti' : ''}">${a.vincitori.map(voce).join('')}</div>${p.premio ? `<div class="prem">🎁 ${esc(p.premio)}</div>` : ''}${resto}<div class="continua">Clicca per continuare</div>`;
   $('#vinci').classList.toggle('festa', grande);
   const nomi = tanti <= 4 ? a.vincitori.map(x => { const c = cartelle[x.i]; return `${c.nome} ${c.cognome}, ${c.classe.replace('ª', '')} ${INDIRIZZI[c.indirizzo]?.nome || ''}`; }).join('; ') : `${tanti} vincitori`;
   if (!annuncia) { $('#vinci').classList.add('on'); return; }
@@ -577,7 +585,7 @@ function festaGrande(nomeP, frase) {
   $('#suspP').textContent = nomeP.toUpperCase() + '!';
   $('#suspense').classList.add('on'); inSuspense = true;
   rulloTamburi(3.2);
-  parla(`${nomeP}! E il vincitore è...`);
+  parla(`${nomeP}!`).then(() => parlaInglese('The winner is...'));
   setTimeout(() => {
     $('#suspense').classList.remove('on'); inSuspense = false;
     const l = document.createElement('div'); l.className = 'lampo'; document.body.appendChild(l); setTimeout(() => l.remove(), 700);
@@ -735,7 +743,7 @@ $('#provaFesta').onclick = e => {
   e.stopPropagation();
   $('#modale').classList.remove('on');
   vincitaAperta = null;
-  $('#vinciBox').innerHTML = '<div class="incoronato">🏆 E IL VINCITORE È 🏆</div><div class="titolo">TOMBOLA!</div><div class="sotto">Prova dell\'effetto: nessuna vincita vera</div><div class="lista"><div><div class="chi">Mario Rossi<small>3ª A ITES · cartella di prova</small></div></div></div><div class="continua">Clicca per continuare</div>';
+  $('#vinciBox').innerHTML = '<div class="incoronato">🏆 THE WINNER IS 🏆</div><div class="titolo">TOMBOLA!</div><div class="sotto">Prova dell\'effetto: nessuna vincita vera</div><div class="lista"><div><div class="chi">Mario Rossi<small>3ª A ITES · cartella di prova</small></div></div></div><div class="continua">Clicca per continuare</div>';
   $('#vinci').classList.add('festa');
   festaGrande('Tombola', 'Mario Rossi, 3 A ITES! Complimenti! Questa era solo una prova.');
 };
