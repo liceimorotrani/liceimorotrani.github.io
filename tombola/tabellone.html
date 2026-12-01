@@ -89,11 +89,11 @@ body{font-family:Inter,system-ui,sans-serif;background:radial-gradient(120% 90% 
 .vinci .box{background:linear-gradient(160deg,#0B4796,#002A64);border:.4vh solid var(--gold);border-radius:3vh;padding:3vh 3.4vw;max-height:94vh;text-align:center;max-width:80vw;box-shadow:0 3vh 9vh rgba(0,0,0,.6);animation:esce .7s cubic-bezier(.2,1.6,.4,1)}
 .vinci .titolo{font:900 9.5vh Poppins,sans-serif;color:var(--gold);letter-spacing:.04em;line-height:1}
 /* festa grande (tombola e tombolino) */
-.vinci.grande{background:radial-gradient(circle at 50% 40%,rgba(11,71,150,.55),rgba(0,10,30,.9))}
-.vinci.grande .box{border-width:.7vh;box-shadow:0 0 6vh rgba(253,179,0,.65),0 3vh 9vh rgba(0,0,0,.6);animation:esce .9s cubic-bezier(.2,1.6,.4,1),pulsa 1.6s ease-in-out .9s infinite}
-.vinci.grande .titolo{font-size:13vh;background:linear-gradient(90deg,#FDB300,#fff3b0,#FDB300,#ff9d00,#FDB300);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:oro 2.5s linear infinite;text-shadow:none;filter:drop-shadow(0 0 2vh rgba(253,179,0,.7))}
-.vinci.grande .chi{font-size:6vh}
-.vinci.grande .incoronato{font:800 3vh Inter,sans-serif;letter-spacing:.3em;color:#fff;opacity:.9;margin-bottom:.6vh}
+.vinci.festa{background:radial-gradient(circle at 50% 40%,rgba(11,71,150,.55),rgba(0,10,30,.9))}
+.vinci.festa .box{border-width:.7vh;box-shadow:0 0 6vh rgba(253,179,0,.65),0 3vh 9vh rgba(0,0,0,.6);animation:esce .9s cubic-bezier(.2,1.6,.4,1),pulsa 1.6s ease-in-out .9s infinite}
+.vinci.festa .titolo{font-size:13vh;background:linear-gradient(90deg,#FDB300,#fff3b0,#FDB300,#ff9d00,#FDB300);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:oro 2.5s linear infinite;text-shadow:none;filter:drop-shadow(0 0 2vh rgba(253,179,0,.7))}
+.vinci.festa .chi{font-size:6vh}
+.vinci.festa .incoronato{font:800 3vh Inter,sans-serif;letter-spacing:.3em;color:#fff;opacity:.9;margin-bottom:.6vh}
 @keyframes oro{to{background-position:300% 0}}
 @keyframes pulsa{50%{box-shadow:0 0 12vh rgba(253,179,0,.95),0 3vh 9vh rgba(0,0,0,.6)}}
 .suspense{position:fixed;inset:0;z-index:21;background:#000;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:3vh}
@@ -561,7 +561,7 @@ function mostraVincita(v, annuncia) {
   const sott = (tanti > 1 ? `Vincono in ${tanti}` : 'Ha vinto') + (v.sorteggio ? ` · spareggio tra ${v.sorteggio.candidati} vincitori (premi rimasti: ${v.sorteggio.posti}): vince chi aveva meno premi${v.sorteggio.conSorteggio ? ', a parità sorteggio' : ''}` : '');
   const grande = p.tipo === 'T' || p.tipo === 'T2';
   $('#vinciBox').innerHTML = `${grande ? '<div class="incoronato">🏆 E IL VINCITORE È 🏆</div>' : ''}<div class="titolo">${esc(nomeP.toUpperCase())}!</div><div class="sotto">${esc(sott)}</div><div class="lista${tanti > 4 ? ' molti' : ''}">${a.vincitori.map(voce).join('')}</div>${p.premio ? `<div class="prem">🎁 ${esc(p.premio)}</div>` : ''}${resto}<div class="continua">Clicca per continuare</div>`;
-  $('#vinci').classList.toggle('grande', grande);
+  $('#vinci').classList.toggle('festa', grande);
   const nomi = tanti <= 4 ? a.vincitori.map(x => { const c = cartelle[x.i]; return `${c.nome} ${c.cognome}, ${c.classe.replace('ª', '')} ${INDIRIZZI[c.indirizzo]?.nome || ''}`; }).join('; ') : `${tanti} vincitori`;
   if (!annuncia) { $('#vinci').classList.add('on'); return; }
   if (!grande) {
@@ -587,7 +587,7 @@ function festaGrande(nomeP, frase) {
   }, 3400);
 }
 let inSuspense = false;
-function chiudiVincita() { if (inSuspense) return; vincitaAperta = null; $('#vinci').classList.remove('on', 'grande'); stopCoriandoli(); if (codaVincite.length) setTimeout(prossimaVincita, 400); }
+function chiudiVincita() { if (inSuspense) return; vincitaAperta = null; $('#vinci').classList.remove('on', 'festa'); stopCoriandoli(); if (codaVincite.length) setTimeout(prossimaVincita, 400); }
 
 /* ---------- vincite annullate (vincitore assente) ---------- */
 function annullaVincita(pi, codice) {
@@ -736,7 +736,7 @@ $('#provaFesta').onclick = e => {
   $('#modale').classList.remove('on');
   vincitaAperta = null;
   $('#vinciBox').innerHTML = '<div class="incoronato">🏆 E IL VINCITORE È 🏆</div><div class="titolo">TOMBOLA!</div><div class="sotto">Prova dell\'effetto: nessuna vincita vera</div><div class="lista"><div><div class="chi">Mario Rossi<small>3ª A ITES · cartella di prova</small></div></div></div><div class="continua">Clicca per continuare</div>';
-  $('#vinci').classList.add('grande');
+  $('#vinci').classList.add('festa');
   festaGrande('Tombola', 'Mario Rossi, 3 A ITES! Complimenti! Questa era solo una prova.');
 };
 $('#provaVoce').onclick = () => {
