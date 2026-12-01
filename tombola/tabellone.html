@@ -311,17 +311,25 @@ function hashSorteggio(t) { let h = 2166136261; for (let j = 0; j < t.length; j+
 /* Tutti i premi restano in palio insieme finché non finiscono.
    Una cartella vince un premio quando, con il numero appena estratto, una sua riga arriva
    esattamente a 2/3/4/5 numeri (ambo/terno/quaterna/cinquina) o completa i 15 numeri (tombola).
-   Ogni cartella vince al massimo una volta per ciascun premio. Il tombolino si vince solo
+   Ogni partecipante (non ogni cartella) vince al massimo una volta per ciascun premio. Il tombolino si vince solo
    dopo che le tombole sono finite. */
+function persona_(c) {
+  const t = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return [t(c.cognome), t(c.nome), t(c.classe)].join('|');
+}
 function calcolaVincite() {
   const e = stato.estratti;
   const conta = cartelle.map(() => [0, 0, 0]);
   const pos = new Map(); // numero -> [[indiceCartella, riga]]
   cartelle.forEach((c, i) => c.griglia.forEach((r, ri) => r.forEach(n => { if (n) { if (!pos.has(n)) pos.set(n, []); pos.get(n).push([i, ri]); } })));
   const ris = premi.map(() => ({ vinti: [], sorteggi: [] }));
+  // un partecipante (stesso nome, cognome e classe) vince ogni premio al massimo una volta,
+  // anche se ha più cartelle; se una sua vincita è stata annullata (assente) non rivince quel premio
+  const chi = cartelle.map(persona_);
+  const chiDaCodice = new Map(cartelle.map((c, i) => [c.codice, chi[i]]));
   const giaVinto = premi.map(() => new Set());
-  const escl = new Set((stato.annullati || []).map(x => x.p + '|' + x.c));
-  const fuori = (pi, i) => escl.has(pi + '|' + cartelle[i].codice);
+  const escl = new Set((stato.annullati || []).map(x => x.p + '|' + (chiDaCodice.get(x.c) || x.c)));
+  const fuori = (pi, i) => escl.has(pi + '|' + chi[i]);
   const tombole = premi.map((p, pi) => p.tipo === 'T' ? pi : -1).filter(x => x >= 0);
   let tombolaFinita = null; // estrazione in cui sono finite le tombole
   e.forEach((n, k) => {
@@ -333,17 +341,25 @@ function calcolaVincite() {
       if (p.tipo === 'T2' && (tombolaFinita === null || tombolaFinita >= k)) return;
       const cand = [];
       for (const [i, righe] of toccate) {
-        if (giaVinto[pi].has(i) || fuori(pi, i)) continue;
+        if (giaVinto[pi].has(chi[i]) || fuori(pi, i)) continue;
         if (['2', '3', '4', '5'].includes(p.tipo)) { const ri = righe.find(x => conta[i][x] === +p.tipo); if (ri !== undefined) cand.push({ k, i, riga: ri }); }
         else if ((p.tipo === 'T' || p.tipo === 'T2') && conta[i][0] + conta[i][1] + conta[i][2] === 15) cand.push({ k, i, riga: -1 });
       }
       if (!cand.length) return;
+      // se la stessa persona ha più cartelle vincenti con questo numero, ne conta una sola
+      const perPersona = new Map();
+      for (const x of cand) {
+        const h = hashSorteggio(cartelle[x.i].codice + '|' + pi + '|' + k), y = perPersona.get(chi[x.i]);
+        if (!y || h < y.h) perPersona.set(chi[x.i], { x, h });
+      }
+      const unici = [...perPersona.values()].map(y => y.x);
+      cand.length = 0; cand.push(...unici);
       let vincono = cand;
       if (cand.length > posti) {
         vincono = cand.map(x => ({ x, h: hashSorteggio(cartelle[x.i].codice + '|' + pi + '|' + k) })).sort((a, b) => a.h - b.h).slice(0, posti).map(y => y.x);
         r.sorteggi.push({ k, candidati: cand.length, posti });
       }
-      vincono.forEach(x => { r.vinti.push(x); giaVinto[pi].add(x.i); });
+      vincono.forEach(x => { r.vinti.push(x); giaVinto[pi].add(chi[x.i]); });
     });
     if (tombolaFinita === null && tombole.length && tombole.every(pi => ris[pi].vinti.length >= quanti(premi[pi]))) tombolaFinita = k;
   });
