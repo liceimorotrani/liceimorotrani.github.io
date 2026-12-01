@@ -88,6 +88,23 @@ body{font-family:Inter,system-ui,sans-serif;background:radial-gradient(120% 90% 
 .vinci{z-index:20;background:rgba(0,16,42,.86)}
 .vinci .box{background:linear-gradient(160deg,#0B4796,#002A64);border:.4vh solid var(--gold);border-radius:3vh;padding:3vh 3.4vw;max-height:94vh;text-align:center;max-width:80vw;box-shadow:0 3vh 9vh rgba(0,0,0,.6);animation:esce .7s cubic-bezier(.2,1.6,.4,1)}
 .vinci .titolo{font:900 9.5vh Poppins,sans-serif;color:var(--gold);letter-spacing:.04em;line-height:1}
+/* festa grande (tombola e tombolino) */
+.vinci.grande{background:radial-gradient(circle at 50% 40%,rgba(11,71,150,.55),rgba(0,10,30,.9))}
+.vinci.grande .box{border-width:.7vh;box-shadow:0 0 6vh rgba(253,179,0,.65),0 3vh 9vh rgba(0,0,0,.6);animation:esce .9s cubic-bezier(.2,1.6,.4,1),pulsa 1.6s ease-in-out .9s infinite}
+.vinci.grande .titolo{font-size:13vh;background:linear-gradient(90deg,#FDB300,#fff3b0,#FDB300,#ff9d00,#FDB300);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:oro 2.5s linear infinite;text-shadow:none;filter:drop-shadow(0 0 2vh rgba(253,179,0,.7))}
+.vinci.grande .chi{font-size:6vh}
+.vinci.grande .incoronato{font:800 3vh Inter,sans-serif;letter-spacing:.3em;color:#fff;opacity:.9;margin-bottom:.6vh}
+@keyframes oro{to{background-position:300% 0}}
+@keyframes pulsa{50%{box-shadow:0 0 12vh rgba(253,179,0,.95),0 3vh 9vh rgba(0,0,0,.6)}}
+.suspense{position:fixed;inset:0;z-index:21;background:#000;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:3vh}
+.suspense.on{display:flex}
+.suspense .p{font:900 12vh Poppins,sans-serif;color:var(--gold);letter-spacing:.05em;animation:battito .5s ease-in-out infinite alternate}
+.suspense .q{font:800 6vh Poppins,sans-serif;color:#fff;opacity:0;animation:appare 1s ease .6s forwards}
+.suspense .q span{display:inline-block;animation:punti 1s steps(4) infinite}
+@keyframes battito{from{transform:scale(1)}to{transform:scale(1.08)}}
+@keyframes appare{to{opacity:1}}
+.lampo{position:fixed;inset:0;z-index:26;background:#fff;pointer-events:none;animation:lampo .6s ease-out forwards}
+@keyframes lampo{from{opacity:.85}to{opacity:0}}
 .vinci .sotto{font:600 2.6vh Inter,sans-serif;color:rgba(255,255,255,.8);margin-top:1vh}
 .vinci .chi{font:800 4.4vh Poppins,sans-serif;margin-top:1.6vh;line-height:1.15}
 .vinci .chi small{display:block;font:600 2.6vh Inter,sans-serif;color:rgba(255,255,255,.75);margin-top:.4vh}
@@ -175,6 +192,7 @@ canvas#coriandoli{position:fixed;inset:0;width:100vw;height:100vh;pointer-events
 </div>
 <!-- vincita -->
 <div class="velo vinci" id="vinci"><div class="box" id="vinciBox"></div></div>
+<div class="suspense" id="suspense"><div class="p" id="suspP"></div><div class="q">E il vincitore è…</div></div>
 <canvas id="coriandoli"></canvas>
 
 <!-- impostazioni -->
@@ -194,7 +212,7 @@ canvas#coriandoli{position:fixed;inset:0;width:100vw;height:100vh;pointer-events
     </div>
     <div class="opz" style="margin-top:10px;align-items:center">
       <label>Prova la voce: numero <input class="campo" id="provaN" type="number" min="1" max="90" value="4" style="width:80px"></label>
-      <div class="bott" style="margin-top:0"><button id="provaVoce">🔊 Ascolta</button></div>
+      <div class="bott" style="margin-top:0"><button id="provaVoce">🔊 Ascolta</button><button id="provaFesta">🎆 Prova l'effetto tombola</button></div>
     </div>
     <h3>Cartelle</h3>
     <p class="n" id="infoArchivio"></p>
@@ -417,6 +435,68 @@ function suonoVittoria() {
   s.forEach(([f, t]) => { nota(f, t, .45, 'square', .07); nota(f / 2, t, .45, 'triangle', .12); });
   [1046.5, 1318.5, 1568].forEach(f => nota(f, .95, 1.4, 'triangle', .1));
 }
+/* suoni della festa grande (tutti sintetizzati, nessuna musica esistente) */
+function rumore(a, dur) {
+  const b = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(); s.buffer = b; return s;
+}
+function rulloTamburi(dur) {
+  const a = audio(); if (!a || !opz.suoni) return;
+  const t = a.currentTime, src = rumore(a, dur + .2), bp = a.createBiquadFilter(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
+  bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = .7;
+  g.gain.setValueAtTime(.05, t); g.gain.linearRampToValueAtTime(.55, t + dur);
+  lfo.frequency.setValueAtTime(14, t); lfo.frequency.linearRampToValueAtTime(24, t + dur); lg.gain.value = .5;
+  const am = a.createGain(); am.gain.value = .5; lfo.connect(lg).connect(am.gain);
+  src.connect(bp).connect(am).connect(g).connect(a.destination);
+  src.start(t); lfo.start(t); src.stop(t + dur); lfo.stop(t + dur);
+  for (let k = 0; k < dur; k += .5) nota(70, k, .25, 'sine', .25 + k / dur * .3); // timpano
+}
+function piatto(t0 = 0, vol = .5) {
+  const a = audio(); if (!a || !opz.suoni) return;
+  const t = a.currentTime + t0, src = rumore(a, 2.5), hp = a.createBiquadFilter(), g = a.createGain();
+  hp.type = 'highpass'; hp.frequency.value = 4000;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + 2.4);
+  src.connect(hp).connect(g).connect(a.destination); src.start(t); src.stop(t + 2.5);
+  nota(55, t0, 1.2, 'sine', .5); // cassa
+}
+function ottone(f, t0, dur, vol = .09) {
+  const a = audio(); if (!a || !opz.suoni) return;
+  const t = a.currentTime + t0;
+  [1, 1.005].forEach(det => {
+    const o = a.createOscillator(), lp = a.createBiquadFilter(), g = a.createGain();
+    o.type = 'sawtooth'; o.frequency.value = f * det; lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(600, t); lp.frequency.linearRampToValueAtTime(3200, t + .08); lp.frequency.linearRampToValueAtTime(1800, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .04); g.gain.setValueAtTime(vol, t + dur - .08); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(lp).connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .05);
+  });
+}
+function fanfara() {
+  // fanfara originale: tre squilli, salita e accordo finale con rullo
+  const C = 261.63, E = 329.63, G = 392, A = 440, C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5;
+  [[G, 0, .14], [G, .16, .14], [G, .32, .14], [C5, .48, .55], [A, 1.08, .14], [C5, 1.24, .14], [E5, 1.4, .55], [G5, 2.0, .2], [E5, 2.22, .2], [C6, 2.44, 1.6]]
+    .forEach(([f, t, d]) => { ottone(f, t, d); ottone(f / 2, t, d, .05); });
+  [C, E, G, C5].forEach(f => ottone(f, 2.44, 1.6, .05));
+  piatto(2.44, .35);
+}
+function applausi(dur = 5) {
+  const a = audio(); if (!a || !opz.suoni) return;
+  for (let i = 0; i < dur * 70; i++) {
+    const t = a.currentTime + Math.random() * dur, src = rumore(a, .03), bp = a.createBiquadFilter(), g = a.createGain();
+    bp.type = 'bandpass'; bp.frequency.value = 1200 + Math.random() * 2500; bp.Q.value = 1.5;
+    const fine = Math.max(0, 1 - (t - a.currentTime) / dur * .7);
+    g.gain.setValueAtTime(.12 * fine, t); g.gain.exponentialRampToValueAtTime(.001, t + .03);
+    src.connect(bp).connect(g).connect(a.destination); src.start(t); src.stop(t + .04);
+  }
+}
+function scoppio(vol = .25) {
+  const a = audio(); if (!a || !opz.suoni) return;
+  const t = a.currentTime, src = rumore(a, .6), lp = a.createBiquadFilter(), g = a.createGain();
+  lp.type = 'lowpass'; lp.frequency.value = 900 + Math.random() * 600;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .55);
+  src.connect(lp).connect(g).connect(a.destination); src.start(t); src.stop(t + .6);
+  for (let k = 0; k < 6; k++) { const c = rumore(a, .02), cg = a.createGain(), tt = t + .15 + Math.random() * .5; cg.gain.setValueAtTime(.06, tt); cg.gain.exponentialRampToValueAtTime(.001, tt + .02); c.connect(cg).connect(a.destination); c.start(tt); c.stop(tt + .03); }
+}
 let voceIt = null;
 function scegliVoce() { const v = speechSynthesis.getVoices(); voceIt = v.find(x => /it[-_]IT/i.test(x.lang) && /Google|Natural|Online/i.test(x.name)) || v.find(x => /^it/i.test(x.lang)) || null; }
 if ('speechSynthesis' in window) { scegliVoce(); speechSynthesis.onvoiceschanged = scegliVoce; }
@@ -479,14 +559,35 @@ function mostraVincita(v, annuncia) {
   const tot = assegnati[pi] ? assegnati[pi].vinti.length : 0, q = quanti(p);
   const resto = q > 1 ? `<div class="resto">${nomeP}: ${tot} su ${q} assegnati · ${Math.max(q - tot, 0) ? `ne restano ${q - tot}` : 'finiti'}</div>` : '';
   const sott = (tanti > 1 ? `Vincono in ${tanti}` : 'Ha vinto') + (v.sorteggio ? ` · spareggio tra ${v.sorteggio.candidati} vincitori (premi rimasti: ${v.sorteggio.posti}): vince chi aveva meno premi${v.sorteggio.conSorteggio ? ', a parità sorteggio' : ''}` : '');
-  $('#vinciBox').innerHTML = `<div class="titolo">${esc(nomeP.toUpperCase())}!</div><div class="sotto">${esc(sott)}</div><div class="lista${tanti > 4 ? ' molti' : ''}">${a.vincitori.map(voce).join('')}</div>${p.premio ? `<div class="prem">🎁 ${esc(p.premio)}</div>` : ''}${resto}<div class="continua">Clicca per continuare</div>`;
-  $('#vinci').classList.add('on');
-  if (!annuncia) return;
-  suonoVittoria(); coriandoli();
+  const grande = p.tipo === 'T' || p.tipo === 'T2';
+  $('#vinciBox').innerHTML = `${grande ? '<div class="incoronato">🏆 E IL VINCITORE È 🏆</div>' : ''}<div class="titolo">${esc(nomeP.toUpperCase())}!</div><div class="sotto">${esc(sott)}</div><div class="lista${tanti > 4 ? ' molti' : ''}">${a.vincitori.map(voce).join('')}</div>${p.premio ? `<div class="prem">🎁 ${esc(p.premio)}</div>` : ''}${resto}<div class="continua">Clicca per continuare</div>`;
+  $('#vinci').classList.toggle('grande', grande);
   const nomi = tanti <= 4 ? a.vincitori.map(x => { const c = cartelle[x.i]; return `${c.nome} ${c.cognome}, ${c.classe.replace('ª', '')} ${INDIRIZZI[c.indirizzo]?.nome || ''}`; }).join('; ') : `${tanti} vincitori`;
-  setTimeout(() => parla(`${nomeP}! ${tanti > 1 ? 'Vincono' : 'Ha vinto'} ${nomi}`), 900);
+  if (!annuncia) { $('#vinci').classList.add('on'); return; }
+  if (!grande) {
+    $('#vinci').classList.add('on');
+    suonoVittoria(); coriandoli();
+    setTimeout(() => parla(`${nomeP}! ${tanti > 1 ? 'Vincono' : 'Ha vinto'} ${nomi}`), 900);
+    return;
+  }
+  festaGrande(nomeP, `${tanti > 1 ? 'I vincitori sono' : ''} ${nomi}! Complimenti!`);
 }
-function chiudiVincita() { vincitaAperta = null; $('#vinci').classList.remove('on'); stopCoriandoli(); if (codaVincite.length) setTimeout(prossimaVincita, 400); }
+// TOMBOLA / TOMBOLINO: suspense con rullo di tamburi, poi rivelazione con fuochi d'artificio e fanfara
+function festaGrande(nomeP, frase) {
+  $('#suspP').textContent = nomeP.toUpperCase() + '!';
+  $('#suspense').classList.add('on'); inSuspense = true;
+  rulloTamburi(3.2);
+  parla(`${nomeP}! E il vincitore è...`);
+  setTimeout(() => {
+    $('#suspense').classList.remove('on'); inSuspense = false;
+    const l = document.createElement('div'); l.className = 'lampo'; document.body.appendChild(l); setTimeout(() => l.remove(), 700);
+    $('#vinci').classList.add('on');
+    fanfara(); fuochi(); setTimeout(() => applausi(6), 2400);
+    setTimeout(() => parla(frase), 700);
+  }, 3400);
+}
+let inSuspense = false;
+function chiudiVincita() { if (inSuspense) return; vincitaAperta = null; $('#vinci').classList.remove('on', 'grande'); stopCoriandoli(); if (codaVincite.length) setTimeout(prossimaVincita, 400); }
 
 /* ---------- vincite annullate (vincitore assente) ---------- */
 function annullaVincita(pi, codice) {
@@ -524,6 +625,41 @@ function coriandoli() {
     ctx.clearRect(0, 0, cv.width, cv.height);
     pz.forEach(p => { p.y += p.vy; p.x += p.vx; p.r += p.vr; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); });
     if (t - t0 < 6000) corAnim = requestAnimationFrame(f); else ctx.clearRect(0, 0, cv.width, cv.height);
+  })(t0);
+}
+function fuochi(durata = 12000) {
+  const cv = $('#coriandoli'), ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const W = cv.width, H = cv.height, col = ['#FDB300', '#109FAC', '#97D500', '#ED40F1', '#FE114A', '#ffffff', '#ffd76a', '#7fd3ff'];
+  const razzi = [], scintille = [], pioggia = [];
+  const lancia = () => razzi.push({ x: W * (.15 + Math.random() * .7), y: H, vx: -1 + Math.random() * 2, vy: -(H * .012 + Math.random() * H * .006), c: col[Math.floor(Math.random() * col.length)], scia: [] });
+  const esplodi = r => {
+    const n = 90 + Math.floor(Math.random() * 60), v = 2.5 + Math.random() * 3.5, c2 = col[Math.floor(Math.random() * col.length)];
+    for (let i = 0; i < n; i++) { const ang = Math.PI * 2 * i / n, k = v * (.6 + Math.random() * .5); scintille.push({ x: r.x, y: r.y, vx: Math.cos(ang) * k, vy: Math.sin(ang) * k, vita: 1, c: Math.random() < .5 ? r.c : c2, d: .008 + Math.random() * .01 }); }
+    scoppio(.2);
+  };
+  // coriandoli dorati che scendono insieme ai fuochi
+  for (let i = 0; i < 120; i++) pioggia.push({ x: Math.random() * W, y: -Math.random() * H, w: 5 + Math.random() * 7, h: 9 + Math.random() * 9, c: col[Math.floor(Math.random() * 6)], vy: 1.5 + Math.random() * 3, vx: -1 + Math.random() * 2, r: Math.random() * 6, vr: -.2 + Math.random() * .4 });
+  const t0 = performance.now(); let prossimo = 0;
+  cancelAnimationFrame(corAnim);
+  (function f(t) {
+    const el = t - t0;
+    ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    if (el < durata - 2500 && el > prossimo) { lancia(); if (Math.random() < .5) lancia(); prossimo = el + 250 + Math.random() * 450; }
+    for (let i = razzi.length - 1; i >= 0; i--) {
+      const r = razzi[i]; r.x += r.vx; r.y += r.vy; r.vy += H * .00018;
+      ctx.fillStyle = r.c; ctx.beginPath(); ctx.arc(r.x, r.y, 3, 0, 7); ctx.fill();
+      if (r.vy >= -1) { esplodi(r); razzi.splice(i, 1); }
+    }
+    for (let i = scintille.length - 1; i >= 0; i--) {
+      const s = scintille[i]; s.x += s.vx; s.y += s.vy; s.vx *= .985; s.vy = s.vy * .985 + .05; s.vita -= s.d;
+      if (s.vita <= 0) { scintille.splice(i, 1); continue; }
+      ctx.globalAlpha = s.vita; ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(s.x, s.y, 2.4, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    pioggia.forEach(p => { p.y += p.vy; p.x += p.vx; p.r += p.vr; if (p.y > H + 20 && el < durata - 3000) { p.y = -20; p.x = Math.random() * W; } ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); });
+    if (el < durata || scintille.length) corAnim = requestAnimationFrame(f); else ctx.clearRect(0, 0, W, H);
   })(t0);
 }
 function stopCoriandoli() { cancelAnimationFrame(corAnim); const cv = $('#coriandoli'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
@@ -595,6 +731,14 @@ $('#azzeraCartelle').onclick = async () => {
     $('#msgImp').textContent = msg; toast('🗑️ Cartelle azzerate');
   } catch (e) { $('#msgImp').textContent = 'Connessione assente. Riprova.'; }
 };
+$('#provaFesta').onclick = e => {
+  e.stopPropagation();
+  $('#modale').classList.remove('on');
+  vincitaAperta = null;
+  $('#vinciBox').innerHTML = '<div class="incoronato">🏆 E IL VINCITORE È 🏆</div><div class="titolo">TOMBOLA!</div><div class="sotto">Prova dell\'effetto: nessuna vincita vera</div><div class="lista"><div><div class="chi">Mario Rossi<small>3ª A ITES · cartella di prova</small></div></div></div><div class="continua">Clicca per continuare</div>';
+  $('#vinci').classList.add('grande');
+  festaGrande('Tombola', 'Mario Rossi, 3 A ITES! Complimenti! Questa era solo una prova.');
+};
 $('#provaVoce').onclick = () => {
   const n = Math.min(90, Math.max(1, parseInt($('#provaN').value, 10) || 1));
   const prima = { ...opz }; opz.voce = true; opz.voceNap = $('#oVoceNap').checked; opz.voceIta = $('#oVoceIta').checked;
@@ -618,6 +762,7 @@ async function annulla() {
 }
 function azione() {
   if ($('#modale').classList.contains('on') || $('#avvio').style.display !== 'none') return;
+  if (inSuspense) return;
   if ($('#vinci').classList.contains('on')) return chiudiVincita();
   if ($('#velo').classList.contains('on')) { if (!occupato) chiudiVelo(); return; }
   estrai();
