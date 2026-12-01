@@ -500,11 +500,19 @@ function scoppio(vol = .25) {
 let voceIt = null;
 function scegliVoce() { const v = speechSynthesis.getVoices(); voceIt = v.find(x => /it[-_]IT/i.test(x.lang) && /Google|Natural|Online/i.test(x.name)) || v.find(x => /^it/i.test(x.lang)) || null; }
 if ('speechSynthesis' in window) { scegliVoce(); speechSynthesis.onvoiceschanged = scegliVoce; }
+// voce inglese più naturale disponibile (evita le voci "buffe" di macOS come Albert, Zarvox, Bahh…)
+function voceInglese() {
+  const vs = speechSynthesis.getVoices().filter(x => /^en[-_]/i.test(x.lang));
+  const preferite = [/Google US English/i, /Google UK English Male/i, /Microsoft (Guy|Andrew|Christopher|Eric|Davis).*(Natural|Online)/i, /(Natural|Online)/i, /^Daniel/i, /^Alex$/i, /^Samantha/i, /^Tom$/i, /^Aaron/i, /^Arthur/i, /Google/i, /^Karen/i, /^Moira/i];
+  for (const re of preferite) { const v = vs.find(x => re.test(x.name)); if (v) return v; }
+  const buffe = /Albert|Bahh|Boing|Bollicine|Bubbles|Brutte|Bad News|Buone|Good News|Campane|Bells|Cellos|Violoncelli|Fred|Giullare|Jester|Junior|Kathy|Organo|Organ|Ralph|Superstar|Sussurro|Whisper|Tremolio|Wobble|Trinoid|Zarvox|Grandma|Grandpa|Rocko|Eddy|Flo|Reed|Sandy|Shelley/i;
+  return vs.find(x => !buffe.test(x.name)) || null;
+}
 function parlaInglese(t) {
   return new Promise(ok => {
     if (!opz.voce || !('speechSynthesis' in window)) return ok();
-    const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .85; u.pitch = .9;
-    const v = speechSynthesis.getVoices().find(x => /^en[-_](US|GB)/i.test(x.lang)); if (v) u.voice = v;
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .9; u.pitch = 1;
+    const v = voceInglese(); if (v) u.voice = v;
     u.onend = u.onerror = () => ok(); speechSynthesis.speak(u); setTimeout(ok, 5000);
   });
 }
