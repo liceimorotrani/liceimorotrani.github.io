@@ -77,6 +77,7 @@ function doPost(e) {
     if (d.azione === 'caricaAlunni') return risposta_(caricaAlunni_(d));
     if (d.azione === 'elimina') return risposta_(elimina_(d));
     if (d.azione === 'pulisciTutto' && d.conferma === 'CANCELLA TUTTO') return risposta_(pulisciTutto_());
+    if (d.azione === 'vincite') return risposta_(vincite_(d));
     return risposta_({ ok: false, errore: 'Azione sconosciuta' });
   } finally {
     lock.releaseLock();
@@ -182,6 +183,40 @@ function elimina_(d) {
   }
   return { ok: true, eliminate: tolte.length };
 }
+// ===== Elenco delle vincite (inviato dal tabellone a ogni cambiamento) =====
+// Il foglio "Vincite" contiene sempre le vincite della partita in corso.
+// Quando inizia una nuova partita, quelle della partita precedente vengono copiate
+// in un foglio "Vincite <data e ora>" prima di essere sostituite.
+const FOGLIO_VINCITE = 'Vincite';
+const INT_VINCITE = ['N.', 'Estrazione n.', 'Numero estratto', 'Premio', 'Cosa si vince', 'Nome', 'Cognome', 'Classe', 'Indirizzo', 'Cartella', 'Stato'];
+function vincite_(d) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const props = PropertiesService.getScriptProperties();
+  const partita = pulisci_(d.partita, 30) || 'senza-codice';
+  const righe = (d.righe || []).filter(r => Array.isArray(r) && r.length === 10).slice(0, 3000)
+    .map(r => r.map(x => typeof x === 'number' ? x : pulisci_(x, 80)));
+  const col = INT_VINCITE.length;
+  let sh = ss.getSheetByName(FOGLIO_VINCITE);
+  // nuova partita: conservo le vincite della precedente in un foglio a parte
+  if (sh && sh.getLastRow() > 1 && props.getProperty('vincite_partita') !== partita) {
+    sh.copyTo(ss).setName('Vincite ' + Utilities.formatDate(new Date(), 'Europe/Rome', 'yyyy-MM-dd HH.mm.ss'));
+  }
+  if (!sh) {
+    sh = ss.insertSheet(FOGLIO_VINCITE, 1);
+    sh.getRange(1, 1, 1, col).setValues([INT_VINCITE]).setFontWeight('bold').setBackground('#FDB300').setFontColor('#002A64');
+    sh.setFrozenRows(1);
+  }
+  const n = sh.getLastRow() - 1;
+  if (n > 0) sh.getRange(2, 1, n, col).clearContent().setFontColor(null).setFontLine(null);
+  if (righe.length) {
+    sh.getRange(2, 1, righe.length, col).setValues(righe.map((r, i) => [i + 1].concat(r)));
+    righe.forEach((r, i) => { if (String(r[9]).indexOf('Annullata') === 0) sh.getRange(i + 2, 1, 1, col).setFontColor('#C0392B').setFontLine('line-through'); });
+  }
+  sh.getRange(1, col + 2).setValue('Aggiornato il ' + Utilities.formatDate(new Date(), 'Europe/Rome', 'dd/MM/yyyy HH:mm:ss')).setFontStyle('italic');
+  props.setProperty('vincite_partita', partita);
+  return { ok: true, salvate: righe.length };
+}
+
 // Cancella tutte le cartelle (anche dal foglio Eliminate): solo per ripulire le prove
 function pulisciTutto_() {
   const sh = foglio_();

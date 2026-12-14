@@ -126,6 +126,12 @@ const Archivio = {
   async archivia(pin) {
     if (this.modalitaProva) { const a = this._locale(); localStorage.setItem('tombola_archivio_prova_' + Date.now(), JSON.stringify(a)); this._salvaLocale([]); return { ok: true, archiviate: a.length }; }
     return fetch(TOMBOLA_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ azione: 'archivia', pin }) }).then(r => r.json());
+  },
+
+  // salva l'elenco completo delle vincite della partita nel foglio "Vincite"
+  async vincite(pin, partita, righe) {
+    if (this.modalitaProva) { try { localStorage.setItem('tombola_vincite_prova', JSON.stringify({ partita, righe })); } catch (e) {} return { ok: true, salvate: righe.length }; }
+    return fetch(TOMBOLA_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ azione: 'vincite', pin, partita, righe }) }).then(r => r.json());
   }
 };
 

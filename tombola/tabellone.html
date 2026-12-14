@@ -223,6 +223,11 @@ canvas#coriandoli{position:fixed;inset:0;width:100vw;height:100vh;pointer-events
     <h3>Vincite annullate</h3>
     <p class="n">Vincite annullate perché il vincitore non era presente. Se si presenta dopo, puoi ripristinarle.</p>
     <div id="listaAnnullati"></div>
+    <h3>Vincite su Drive</h3>
+    <p class="n">L'elenco delle vincite si salva da solo nel Foglio Google “Tombola Moro”, nel foglio “Vincite”, ogni volta che qualcuno vince o una vincita viene annullata. Quando inizi una nuova partita, le vincite di quella precedente restano in un foglio “Vincite” con la data.</p>
+    <p class="n" id="infoDrive"></p>
+    <div class="bott"><button id="salvaDrive">💾 Salva ora le vincite su Drive</button></div>
+    <div class="msg" id="msgDrive"></div>
     <h3>Partita</h3>
     <div class="bott"><button class="peric" id="nuova">🔁 Nuova partita (azzera i numeri estratti)</button></div>
     <div class="bott" style="justify-content:flex-end;margin-top:24px"><button class="prim" id="chiudi">Salva e chiudi</button></div>
@@ -239,7 +244,7 @@ canvas#coriandoli{position:fixed;inset:0;width:100vw;height:100vh;pointer-events
   <button id="avvioVai">Inizia</button>
 </div>
 
-<script src="common.js?v=2612011330"></script>
+<script src="common.js?v=2612141000"></script>
 <script>
 const $ = s => document.querySelector(s);
 const TIPI = { '2': 'Ambo', '3': 'Terno', '4': 'Quaterna', '5': 'Cinquina', 'T': 'Tombola', 'T2': 'Seconda tombola' };
@@ -259,6 +264,7 @@ const LS = {
 };
 let stato = LS.get('tombola_partita', null) || { estratti: [] };
 if (!stato.annullati) stato.annullati = [];
+if (!stato.id) { stato.id = Date.now(); LS.set('tombola_partita', stato); } // codice della partita (per il foglio Vincite)
 let premi = LS.get('tombola_premi', null) || JSON.parse(JSON.stringify(PREMI_STANDARD));
 // premi salvati con la versione precedente (un solo premio per tipo): aggiungo le quantità standard
 if (premi.some(p => p.quanti === undefined)) { premi.forEach(p => { if (p.quanti === undefined) p.quanti = QUANTI_STANDARD[p.tipo] || 1; if (p.nome === 'Tombolicchio') p.nome = 'Tombolino'; }); LS.set('tombola_premi', premi); }
@@ -403,6 +409,48 @@ function disegnaPremi() {
     return `<div class="premio${finito ? ' vinto' : ' corrente'}"><div class="p1"><span class="pn">${esc(p.nome || TIPI[p.tipo])}${q > 1 ? `<span class="pq">${fatti}/${q}</span>` : ''}</span><span class="pt">${etich}</span></div>${p.premio ? `<div class="pp">🎁 ${esc(p.premio)}</div>` : ''}${q > 1 ? `<div class="barra"><i style="width:${Math.round(fatti / q * 100)}%"></i></div>` : ''}${w ? `<div class="pw">${w}</div>` : ''}</div>`;
   }).join('') + `<div class="cartelleInfo">${cartelle.length} cartelle in gioco${Archivio.modalitaProva ? ' · modalità prova' : ''}</div>`;
   $('#nCartelle').textContent = cartelle.length;
+  programmaDrive();
+}
+
+/* ---------- salvataggio delle vincite su Drive (foglio "Vincite") ---------- */
+function righeVincite() {
+  const e = stato.estratti, ind = c => INDIRIZZI[c.indirizzo]?.nome || c.indirizzo || '', r = [];
+  assegnati.forEach((a, pi) => {
+    const p = premi[pi] || {};
+    a.vinti.forEach(x => { const c = cartelle[x.i]; if (c) r.push({ k: x.k, pi, v: [x.k + 1, e[x.k], p.nome || TIPI[p.tipo], p.premio || '', c.nome, c.cognome, c.classe, ind(c), c.codice, 'Vinta'] }); });
+  });
+  r.sort((a, b) => a.k - b.k || a.pi - b.pi);
+  const annullate = (stato.annullati || []).map(x => {
+    const c = cartelle.find(y => y.codice === x.c) || {}, p = premi[x.p] || {};
+    return ['', '', p.nome || TIPI[p.tipo] || 'Premio', p.premio || '', c.nome || '', c.cognome || '', c.classe || '', ind(c), x.c, 'Annullata (non presente)'];
+  });
+  return r.map(x => x.v).concat(annullate);
+}
+let timerDrive = null, driveInCorso = false, ultimoDrive = null;
+function programmaDrive() {
+  if (typeof $ !== 'function' || $('#avvio').style.display !== 'none') return; // solo dopo "Inizia"
+  clearTimeout(timerDrive); timerDrive = setTimeout(() => salvaVinciteDrive(false), 2000);
+}
+function aggiornaInfoDrive(testo) {
+  const el = $('#infoDrive'); if (!el) return;
+  el.textContent = testo || (ultimoDrive ? `Ultimo salvataggio: ${ultimoDrive.toLocaleTimeString('it-IT')} (${righeVincite().length} righe).` : '');
+}
+async function salvaVinciteDrive(manuale) {
+  if (!manuale && !cartelle.length) return { ok: false };
+  if (!Archivio.modalitaProva && !pin) return { ok: false, errore: 'Manca il codice amministratore' };
+  const righe = righeVincite(), chiave = stato.id + '|' + JSON.stringify(righe);
+  if (!manuale && chiave === LS.get('tombola_vincite_drive', '')) return { ok: true, giaSalvate: true };
+  if (driveInCorso) { if (!manuale) programmaDrive(); return { ok: false, errore: 'Salvataggio già in corso, riprova tra un attimo' }; }
+  driveInCorso = true;
+  try {
+    const r = await Archivio.vincite(pin, String(stato.id), righe);
+    if (r.ok) { LS.set('tombola_vincite_drive', chiave); ultimoDrive = new Date(); aggiornaInfoDrive(); }
+    else aggiornaInfoDrive('⚠️ Vincite non salvate su Drive: ' + (r.errore === 'Azione sconosciuta' ? 'va aggiornato lo script Google.' : (r.errore || 'errore')));
+    return r;
+  } catch (e) {
+    aggiornaInfoDrive('⚠️ Vincite non salvate su Drive (connessione assente): riprovo da solo.');
+    return { ok: false, errore: 'Connessione assente' };
+  } finally { driveInCorso = false; }
 }
 // nuove vincite di ogni premio rispetto a un calcolo precedente
 function nuoveVincite(prima, dopo) {
@@ -692,7 +740,7 @@ async function caricaCartelle(silenzioso) {
     return true;
   } catch (e) { if (!silenzioso) toast('Connessione assente: uso le cartelle già caricate'); return false; }
 }
-setInterval(() => { if (!occupato && !$('#velo').classList.contains('on')) caricaCartelle(true); }, 45000);
+setInterval(() => { if (!occupato && !$('#velo').classList.contains('on')) caricaCartelle(true).then(programmaDrive); }, 45000);
 
 /* ---------- impostazioni ---------- */
 function righePremi() {
@@ -719,7 +767,7 @@ $('#predef').onclick = async () => { if (await chiedi('Ripristinare i premi stan
 function apriImp() {
   righePremi(); $('#oSmorfia').checked = opz.smorfia; $('#oVoceNap').checked = opz.voceNap; $('#oVoceIta').checked = opz.voceIta; $('#oPin').value = pin;
   $('#infoArchivio').textContent = Archivio.modalitaProva ? 'Modalità prova: le cartelle arrivano da questo browser (pagina Genera aperta su questo PC).' : `Cartelle caricate dal foglio Google: ${cartelle.length}. Si aggiornano da sole ogni 45 secondi.`;
-  disegnaAnnullati();
+  disegnaAnnullati(); aggiornaInfoDrive(); $('#msgDrive').textContent = '';
   $('#msgImp').textContent = ''; $('#modale').classList.add('on');
 }
 function disegnaAnnullati() {
@@ -742,10 +790,16 @@ $('#azzeraCartelle').onclick = async () => {
     pin = pinOra; LS.set('tombola_admin_tab', pin);
     cartelle = []; LS.set('tombola_cache_cartelle', []);
     let msg = `Fatto: ${r.archiviate} cartelle azzerate (copiate nel foglio Archivio).`;
-    if (stato.estratti.length && await chiedi('Vuoi azzerare anche i numeri già estratti e iniziare una nuova partita?', { si: 'Sì, nuova partita' })) { stato = { estratti: [], annullati: [] }; salvaStato(); msg += ' Nuova partita pronta.'; }
+    if (stato.estratti.length && await chiedi('Vuoi azzerare anche i numeri già estratti e iniziare una nuova partita?', { si: 'Sì, nuova partita' })) { stato = { estratti: [], annullati: [], id: Date.now() }; salvaStato(); msg += ' Nuova partita pronta.'; }
     aggiornaVista(); $('#infoArchivio').textContent = 'Cartelle caricate dal foglio Google: 0.';
     $('#msgImp').textContent = msg; toast('🗑️ Cartelle azzerate');
   } catch (e) { $('#msgImp').textContent = 'Connessione assente. Riprova.'; }
+};
+$('#salvaDrive').onclick = async () => {
+  const p = $('#oPin').value.trim(); if (p) { pin = p; LS.set('tombola_admin_tab', pin); }
+  $('#msgDrive').textContent = 'Salvo…';
+  const r = await salvaVinciteDrive(true);
+  $('#msgDrive').textContent = r.ok ? `Fatto: ${r.salvate} righe salvate nel foglio “Vincite”.` : (r.errore === 'Azione sconosciuta' ? 'Lo script Google non è ancora aggiornato: incolla il nuovo codice e pubblica una nuova versione.' : (r.errore || 'Errore nel salvataggio.'));
 };
 $('#provaFesta').onclick = e => {
   e.stopPropagation();
@@ -760,7 +814,7 @@ $('#provaVoce').onclick = () => {
   const prima = { ...opz }; opz.voce = true; opz.voceNap = $('#oVoceNap').checked; opz.voceIta = $('#oVoceIta').checked;
   speechSynthesis.cancel(); leggiNumero(n).then(() => { opz.voce = prima.voce; opz.voceNap = prima.voceNap; opz.voceIta = prima.voceIta; });
 };
-$('#nuova').onclick = async () => { if (await chiedi('Iniziare una NUOVA PARTITA?\nTutti i numeri estratti verranno azzerati.', { si: 'Sì, nuova partita', pericolo: true })) { stato = { estratti: [], annullati: [] }; salvaStato(); aggiornaVista(); $('#modale').classList.remove('on'); toast('Nuova partita!'); } };
+$('#nuova').onclick = async () => { if (await chiedi('Iniziare una NUOVA PARTITA?\nTutti i numeri estratti verranno azzerati.', { si: 'Sì, nuova partita', pericolo: true })) { stato = { estratti: [], annullati: [], id: Date.now() }; salvaStato(); aggiornaVista(); $('#modale').classList.remove('on'); toast('Nuova partita!'); } };
 $('#chiudi').onclick = () => { leggiRighe(); salvaPremi(); opz.smorfia = $('#oSmorfia').checked; opz.voceNap = $('#oVoceNap').checked; opz.voceIta = $('#oVoceIta').checked; salvaOpz(); $('#modale').classList.remove('on'); aggiornaVista(); };
 
 /* ---------- tasti ---------- */
@@ -803,6 +857,7 @@ async function avvia() {
   LS.set('tombola_admin_tab', pin);
   audio(); // sblocca l'audio
   $('#avvio').style.display = 'none';
+  programmaDrive();
   document.documentElement.requestFullscreen?.().catch(() => {});
   toast(`🎟️ ${cartelle.length} cartelle in gioco`);
 }
