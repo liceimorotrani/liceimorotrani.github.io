@@ -60,6 +60,10 @@ footer{text-align:center;color:#7a8aa8;font-size:12px;padding:10px 0 30px}
 .alunnoRiga .chiR{flex:1;min-width:0}
 .alunnoRiga .chiR b{display:block;font-size:16px;color:#002A64}
 .alunnoRiga .chiR small{display:block;color:#58698a;font-size:13px;margin-top:2px}
+.alunnoRiga .codici{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.alunnoRiga .codici label{display:inline-flex;align-items:center;gap:4px;background:#F1F5FB;border:1px solid #D6E0EE;border-radius:8px;padding:4px 8px;font:700 13px Inter,sans-serif;color:#002A64;cursor:pointer}
+.alunnoRiga .codici label:has(input:checked){background:#FFE5EA;border-color:#ff9db0;color:#c0002a;text-decoration:line-through}
+.alunnoRiga .codici input{margin:0;width:16px;height:16px}
 .alunnoRiga button{border:0;border-radius:10px;padding:10px 12px;font:700 14px Inter,sans-serif;background:#FFE5EA;color:#c0002a;cursor:pointer;white-space:nowrap}
 .chips.tipo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}.chips.tipo .chip{font-size:16px;padding:14px 6px}.chips.tipo .chip.on{background:var(--gold);border-color:var(--gold);color:var(--navy)}
 .hidden{display:none!important}
@@ -130,7 +134,7 @@ footer{text-align:center;color:#7a8aa8;font-size:12px;padding:10px 0 30px}
     <details id="gestione">
       <summary>Gestisci cartelle (per il prof)</summary>
       <div class="card" style="margin-top:10px">
-        <p class="istr" style="margin-top:0">Elenco degli alunni che hanno prenotato le cartelle. Se un alunno <b>non ha pagato</b>, tocca <b>Elimina</b>: le sue cartelle escono dal gioco (restano annotate nel foglio “Eliminate”).</p>
+        <p class="istr" style="margin-top:0">Elenco degli alunni che hanno prenotato le cartelle. Se un alunno <b>non ha pagato</b>, tocca <b>Elimina tutte</b>: le sue cartelle escono dal gioco. Per toglierne <b>solo alcune</b> (es. 5 date per sbaglio invece di 3) spunta quelle da togliere e tocca <b>Elimina le selezionate</b> (restano annotate nel foglio “Eliminate”).</p>
         <input id="cerca" type="text" placeholder="🔎 Cerca per nome o classe" autocomplete="off" style="margin-top:10px">
         <div class="riepilogo" id="riepilogo"></div>
         <div id="listaCartelle"></div>
@@ -314,23 +318,36 @@ function mostraLista() {
   const vis = gruppi.filter(g => !q || [g.cognome, g.nome, g.classe, INDIRIZZI[g.indirizzo]?.nome].join(' ').toLowerCase().includes(q));
   const tot = gruppi.reduce((s, g) => s + g.codici.length, 0);
   $('#riepilogo').textContent = `${gruppi.length} alunni · ${tot} cartelle prenotate` + (q ? ` · ${vis.length} trovati` : '');
-  $('#listaCartelle').innerHTML = vis.map(g => `<div class="alunnoRiga"><div class="chiR"><b>${esc(g.cognome + ' ' + g.nome)}</b><small>${esc(g.classe)} ${esc(INDIRIZZI[g.indirizzo]?.nome || g.indirizzo)} · ${g.codici.length} ${g.codici.length === 1 ? 'cartella' : 'cartelle'} (${g.codici.join(', ')})</small></div><button data-k="${gruppi.indexOf(g)}">🗑️ Elimina</button></div>`).join('') || (gruppi.length ? '<p class="istr">Nessun risultato.</p>' : '<p class="istr">Nessuna cartella prenotata.</p>');
+  const tenute = new Set([...document.querySelectorAll('#listaCartelle .codici input:checked')].map(x => x.value)); // conservo le spunte
+  $('#listaCartelle').innerHTML = vis.map(g => `<div class="alunnoRiga"><div class="chiR"><b>${esc(g.cognome + ' ' + g.nome)}</b><small>${esc(g.classe)} ${esc(INDIRIZZI[g.indirizzo]?.nome || g.indirizzo)} · ${g.codici.length} ${g.codici.length === 1 ? 'cartella' : 'cartelle'}${g.codici.length > 1 ? ' · spunta quelle da togliere' : ''}</small><div class="codici">${g.codici.map(c => `<label><input type="checkbox" value="${esc(c)}">${esc(c)}</label>`).join('')}</div></div><button data-k="${gruppi.indexOf(g)}">🗑️ Elimina tutte</button></div>`).join('') || (gruppi.length ? '<p class="istr">Nessun risultato.</p>' : '<p class="istr">Nessuna cartella prenotata.</p>');
+  document.querySelectorAll('#listaCartelle .alunnoRiga').forEach(riga => { riga.querySelectorAll('.codici input').forEach(x => { x.checked = tenute.has(x.value); }); riga.querySelector('button[data-k]').textContent = testoBottone(riga); });
 }
 $('#gestione').addEventListener('toggle', () => { if ($('#gestione').open) caricaLista(); });
 $('#aggiornaLista').onclick = caricaLista;
 $('#pinAdmin').addEventListener('change', () => { if ($('#gestione').open) caricaLista(); });
 $('#cerca').addEventListener('input', mostraLista);
+// spuntando alcune cartelle il pulsante elimina solo quelle; senza spunte le elimina tutte
+const spuntate = riga => [...riga.querySelectorAll('.codici input:checked')].map(x => x.value);
+const testoBottone = riga => { const n = spuntate(riga).length; return n ? `🗑️ Elimina ${n === 1 ? 'la selezionata' : 'le ' + n + ' selezionate'}` : '🗑️ Elimina tutte'; };
+$('#listaCartelle').addEventListener('change', ev => {
+  const riga = ev.target.closest('.alunnoRiga'); if (riga) riga.querySelector('button[data-k]').textContent = testoBottone(riga);
+});
 $('#listaCartelle').addEventListener('click', async ev => {
   const b = ev.target.closest('button[data-k]'); if (!b) return;
-  const g = gruppi[+b.dataset.k];
-  if (!(await chiedi(`Eliminare le ${g.codici.length} cartelle di ${g.cognome} ${g.nome} (${g.classe} ${INDIRIZZI[g.indirizzo]?.nome || ''})?\n\nLe cartelle non varranno più per la tombola.`, { si: 'Elimina', pericolo: true }))) return;
+  const g = gruppi[+b.dataset.k], riga = b.closest('.alunnoRiga');
+  const scelte = spuntate(riga), codici = scelte.length ? scelte : g.codici, resto = g.codici.length - codici.length;
+  const chi = `${g.cognome} ${g.nome} (${g.classe} ${INDIRIZZI[g.indirizzo]?.nome || ''})`;
+  const domanda = scelte.length
+    ? `Eliminare ${codici.length === 1 ? 'la cartella' : 'le ' + codici.length + ' cartelle'} ${codici.join(', ')} di ${chi}?\n\n${codici.length === 1 ? 'Non varrà' : 'Non varranno'} più per la tombola. ${resto === 1 ? 'Le resta 1 cartella valida' : 'Le restano ' + resto + ' cartelle valide'}: per darle il QR aggiornato, rifai la sua registrazione qui sopra.`
+    : `Eliminare TUTTE le ${g.codici.length} cartelle di ${chi}?\n\nLe cartelle non varranno più per la tombola.`;
+  if (!(await chiedi(domanda, { si: 'Elimina', pericolo: true }))) return;
   b.disabled = true; b.textContent = '…';
   try {
-    const r = await Archivio.elimina(pinAdmin(), g.codici);
-    if (!r.ok) { $('#errLista').textContent = r.errore || 'Errore'; b.disabled = false; b.textContent = '🗑️ Elimina'; return; }
+    const r = await Archivio.elimina(pinAdmin(), codici);
+    if (!r.ok) { $('#errLista').textContent = r.errore || 'Errore'; b.disabled = false; b.textContent = testoBottone(riga); return; }
     await caricaLista();
-    $('#errLista').innerHTML = `<span style="color:#0b7a3e">✓ Eliminate le cartelle di ${esc(g.cognome + ' ' + g.nome)} (${r.eliminate}).</span>`;
-  } catch (x) { $('#errLista').textContent = 'Connessione assente. Riprova.'; b.disabled = false; b.textContent = '🗑️ Elimina'; }
+    $('#errLista').innerHTML = `<span style="color:#0b7a3e">✓ Eliminate ${r.eliminate} ${r.eliminate === 1 ? 'cartella' : 'cartelle'} di ${esc(g.cognome + ' ' + g.nome)}${resto > 0 ? ` · ne restano ${resto}: rifai la sua registrazione qui sopra per mostrarle il QR aggiornato` : ''}.</span>`;
+  } catch (x) { $('#errLista').textContent = 'Connessione assente. Riprova.'; b.disabled = false; b.textContent = testoBottone(riga); }
 });
 
 $('#archivia').onclick = async () => {
